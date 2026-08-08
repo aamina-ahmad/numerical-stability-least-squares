@@ -2,7 +2,7 @@
 
 A numerical experiment comparing the **Normal Equations** with **Conjugate Gradient for Least Squares (CGLS)** under changing matrix dimensions, conditioning, iteration counts and noise distributions.
 
-The project studies a practical numerical-analysis question:
+The project investigates a practical numerical-analysis question:
 
 > When does a mathematically valid least-squares formulation become numerically unreliable, and how much can an iterative method improve the solution?
 
@@ -14,18 +14,18 @@ The experiments use repeated synthetic least-squares problems to analyse recover
 
 For a linear model
 
-\[
-y = Xw_{\text{true}} + \varepsilon,
-\]
+$$
+y = Xw_{\text{true}} + \varepsilon
+$$
 
-the goal is to recover the true parameter vector \(w_{\text{true}}\) from noisy observations.
+the goal is to recover the true parameter vector $w_{\text{true}}$ from noisy observations.
 
 In the experiments:
 
-- \(X\) has iid standard Gaussian entries
-- \(w_{\text{true}}\) is the all-ones vector
+- $X$ has iid standard Gaussian entries
+- $w_{\text{true}}$ is the all-ones vector
 - recovery quality is measured using squared parameter error
-- each configuration is repeated across **1,000 Monte Carlo trials**
+- each configuration is repeated across **1,000 independent trials**
 - the matrix dimensions are varied to move from poorly conditioned to better-conditioned systems
 
 The two solvers compared are:
@@ -39,27 +39,27 @@ The two solvers compared are:
 
 The Normal Equations solve
 
-\[
+$$
 X^T X w = X^T y
-\]
+$$
 
 through the explicit expression
 
-\[
-w = (X^T X)^{-1}X^T y.
-\]
+$$
+w = (X^T X)^{-1} X^T y
+$$
 
-This formulation is mathematically correct, but forming \(X^T X\) can worsen numerical conditioning.
+This formulation is mathematically correct, but forming $X^T X$ can worsen numerical conditioning.
 
-A key relationship is approximately
+A key relationship is
 
-\[
-\kappa(X^T X) = \kappa(X)^2,
-\]
+$$
+\kappa(X^T X) = \kappa(X)^2
+$$
 
 so an already ill-conditioned design matrix can become substantially more sensitive when the Normal Equations are formed.
 
-CGLS instead works through iterative matrix-vector operations involving \(X\) and \(X^T\), avoiding the explicit formation and inversion of \(X^T X\).
+CGLS instead works through iterative matrix-vector operations involving $X$ and $X^T$, avoiding the explicit formation and inversion of $X^T X$.
 
 ---
 
@@ -67,7 +67,7 @@ CGLS instead works through iterative matrix-vector operations involving \(X\) an
 
 The main problem dimensions are:
 
-| Observations \(m\) | Parameters \(N\) | Interpretation |
+| Observations $m$ | Parameters $N$ | Interpretation |
 |---:|---:|---|
 | 100 | 100 | Square system |
 | 101 | 100 | Nearly square, slightly overdetermined |
@@ -87,12 +87,12 @@ K = 5
 K = 50
 ```
 
-where \(K\) is the number of CGLS iterations.
+where $K$ is the number of CGLS iterations.
 
 Each configuration is evaluated across:
 
 ```text
-1,000 trials
+1,000 independent trials
 ```
 
 The same trial seed is used for the two solution methods so that solver comparisons are made on the same generated systems.
@@ -135,15 +135,26 @@ def normal_equations(X, y):
     return XtX_inv @ Xty
 ```
 
-Using the explicit inverse is deliberate here because the objective of the project is to examine the numerical behaviour of this formulation rather than replace it with a more stable production solver.
+Using the explicit inverse is deliberate because the purpose of the project is to examine the numerical behaviour of this formulation rather than replace it with a more numerically stable production solver.
+
+The key issue is that the condition number is effectively squared when $X^T X$ is formed.
+
+As a result, errors and perturbations can be amplified substantially when $X$ is already poorly conditioned.
 
 ---
 
 ## Solver 2: CGLS
 
-CGLS starts from a zero parameter vector and iteratively updates the residual and search direction.
+Conjugate Gradient for Least Squares is an iterative alternative.
 
-At each iteration it performs matrix-vector operations with \(X\) and \(X^T\), producing an increasingly refined approximation to the least-squares solution.
+CGLS starts from a zero parameter vector and repeatedly updates:
+
+- the residual
+- the transformed residual
+- the search direction
+- the parameter estimate
+
+Rather than explicitly forming and inverting $X^T X$, the method uses repeated matrix-vector operations involving $X$ and $X^T$.
 
 The experiments compare:
 
@@ -152,7 +163,9 @@ K = 5
 K = 50
 ```
 
-to study the trade-off between incomplete convergence and additional computation.
+to study how the number of iterations affects recovery accuracy.
+
+A small value of $K$ can leave the solution under-converged, while a larger value can improve recovery at the cost of additional computation.
 
 ---
 
@@ -160,13 +173,19 @@ to study the trade-off between incomplete convergence and additional computation
 
 For every trial, solver accuracy is measured using:
 
-\[
-\|w - w_{\text{true}}\|_2^2.
-\]
+$$
+\|w - w_{\text{true}}\|_2^2
+$$
 
 A value close to zero means that the true parameter vector has been accurately recovered.
 
-The project uses categorical error histograms with fine bins between 0 and 5, a `(5,50]` category and a final `>50` category to make catastrophic solver failures visible.
+The error distributions are displayed using categorical histograms with:
+
+- fine bins between 0 and 5
+- a `(5,50]` category
+- a final `>50` category
+
+This makes severe solver failures easy to identify.
 
 ---
 
@@ -174,39 +193,91 @@ The project uses categorical error histograms with fine bins between 0 and 5, a 
 
 ### 1. Conditioning dominates the difficult cases
 
-For the square \(100 \times 100\) system, the Normal Equations frequently produce very large recovery errors.
+For the square $100 \times 100$ system, the Normal Equations frequently produce very large recovery errors.
 
-Reducing the Gaussian noise level helps only modestly because the main source of instability is the conditioning of the system rather than the noise magnitude alone.
+Reducing the Gaussian noise level improves the results only slightly because the main source of instability is the conditioning of the system rather than the noise magnitude alone.
 
-As the system becomes more overdetermined, the matrix becomes substantially better conditioned and both solvers become more reliable.
+As the system becomes more overdetermined, the matrix becomes better conditioned and recovery improves considerably.
 
-### 2. CGLS is more robust in poorly conditioned systems
+---
 
-CGLS shows a meaningful improvement over the Normal Equations in the difficult near-square cases.
+### 2. CGLS is more stable in poorly conditioned systems
 
-The improvement is especially clear when increasing the iteration count from \(K=5\) to \(K=50\).
+CGLS performs better than the Normal Equations in the difficult square and near-square systems.
 
-This illustrates the numerical advantage of avoiding the direct formation and inversion of \(X^T X\).
+The improvement is especially visible when increasing the number of CGLS iterations from:
 
-### 3. Additional iterations matter most when the problem is difficult
+```text
+K = 5
+```
 
-When the system is already well-conditioned, both \(K=5\) and \(K=50\) can recover the true parameter vector accurately.
+to:
 
-In poorly conditioned systems, however, too few CGLS iterations leave the approximation under-converged.
+```text
+K = 50
+```
+
+This reflects the advantage of avoiding the explicit formation and inversion of $X^T X$.
+
+---
+
+### 3. Additional iterations matter most when the system is difficult
+
+When the system is already well-conditioned, CGLS converges quickly and the choice of $K$ has relatively little impact.
+
+For poorly conditioned systems, however, too few iterations can leave the approximation under-converged.
+
+This produces a trade-off between numerical accuracy and computational cost.
+
+---
 
 ### 4. Condition number predicts numerical difficulty
 
-The project directly compares
+The project also directly compares the condition number
 
-\[
+$$
 \kappa(X)
-\]
+$$
 
 with squared recovery error.
 
-In the poorly conditioned systems, larger condition numbers are associated with substantially larger Normal Equations error, while CGLS tends to remain lower.
+For poorly conditioned systems, larger condition numbers are associated with much larger Normal Equations errors.
 
-As the system becomes strongly overdetermined, condition numbers fall sharply and the two methods behave similarly.
+CGLS generally produces lower errors across the same range of condition numbers.
+
+For the strongly overdetermined system, condition numbers are much smaller and both methods perform similarly.
+
+---
+
+## Condition Number Analysis
+
+The condition number measures the sensitivity of the system to perturbations in the input data.
+
+A large value of
+
+$$
+\kappa(X)
+$$
+
+indicates that relatively small changes in $X$ or $y$ may produce large changes in the estimated parameter vector.
+
+The project plots:
+
+$$
+\kappa(X)
+$$
+
+against:
+
+$$
+\|w - w_{\text{true}}\|_2^2
+$$
+
+for both Normal Equations and CGLS.
+
+The resulting scatter plots show that the Normal Equations become increasingly unreliable as conditioning worsens.
+
+CGLS is less sensitive to this deterioration.
 
 ---
 
@@ -218,16 +289,30 @@ The experiment is repeated using Cauchy noise:
 noise = sigma * np.random.standard_cauchy(size=m)
 ```
 
-Unlike Gaussian noise, the Cauchy distribution has heavy tails and can generate extreme observations frequently.
+Unlike Gaussian noise, the Cauchy distribution is heavy-tailed and produces extreme observations much more frequently.
 
-The results show that even when the matrix is well-conditioned, least squares can perform poorly under Cauchy noise.
+This experiment highlights an important distinction between **numerical stability** and **statistical robustness**.
 
-This separates two different sources of failure:
+Even when the matrix is reasonably well-conditioned, ordinary least squares can perform poorly under Cauchy noise because the squared-error objective is highly sensitive to extreme observations.
+
+This produces two separate sources of failure:
 
 - **numerical instability**, driven by matrix conditioning and the solver
-- **statistical sensitivity**, driven by the squared-error objective under extreme heavy-tailed observations
+- **statistical sensitivity**, driven by the least-squares objective under heavy-tailed noise
 
-Improving the numerical solver cannot by itself make ordinary least squares robust to a noise distribution dominated by large outliers.
+Improving the numerical solver does not automatically make ordinary least squares robust to extreme outliers.
+
+---
+
+## Gaussian vs Cauchy Noise
+
+Under Gaussian noise, least squares is well suited to the assumed error structure and performs increasingly well as conditioning improves.
+
+Under Cauchy noise, extreme deviations are much more common.
+
+Because least squares squares the residuals, large deviations receive disproportionately large weight.
+
+This can lead to poor parameter recovery even when the numerical conditioning of the system itself is not the main issue.
 
 ---
 
@@ -254,26 +339,40 @@ numerical-stability-least-squares/
 
 ### `src/data.py`
 
-Generates Gaussian design matrices, the true parameter vector and either Gaussian or Cauchy noise.
+Generates:
+
+- Gaussian design matrices
+- the true parameter vector
+- Gaussian noise
+- Cauchy noise
 
 ### `src/solvers.py`
 
-Contains the two least-squares methods being compared:
+Contains the two least-squares methods:
 
-- explicit Normal Equations
+- Normal Equations
 - CGLS
 
 ### `src/experiments.py`
 
-Runs the repeated Monte Carlo recovery experiments and optionally records matrix condition numbers.
+Runs the repeated numerical experiments and records:
+
+- recovery errors
+- condition numbers
+- results across different problem dimensions
+- results across different noise levels
+- results across different CGLS iteration counts
 
 ### `src/plots.py`
 
-Contains the error-distribution and condition-number visualisations.
+Contains the visualisation functions for:
+
+- squared-error histograms
+- condition-number scatter plots
 
 ### `run_experiments.py`
 
-Reproduces the full experiment suite and saves the generated figures.
+Runs the full experiment suite and saves the generated figures.
 
 ---
 
@@ -291,13 +390,13 @@ Move into the project directory:
 cd numerical-stability-least-squares
 ```
 
-Install dependencies:
+Install the required packages:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Run the original 1,000-trial experiment design:
+Run the full experiment:
 
 ```bash
 python run_experiments.py
@@ -310,7 +409,7 @@ py -m pip install -r requirements.txt
 py run_experiments.py
 ```
 
-The generated figures will be written to:
+The generated figures will be saved in:
 
 ```text
 results/
@@ -320,67 +419,117 @@ results/
 
 ## Faster Test Run
 
-The full experiment is computationally intensive because the solvers are repeatedly evaluated across multiple dimensions and parameter settings.
+The full experiment uses 1,000 trials for each configuration and can therefore take some time to run.
 
-To verify the code quickly before running all 1,000 trials:
+A smaller test run can be used to verify that everything is working:
 
 ```bash
 python run_experiments.py --trials 100
 ```
 
-or on Windows:
+On Windows:
 
 ```bash
 py run_experiments.py --trials 100
 ```
 
-This changes only the number of Monte Carlo repetitions, not the solver definitions or experiment structure.
+This changes only the number of repeated trials.
+
+The numerical methods and experiment structure remain unchanged.
 
 ---
 
 ## Technologies
 
+The project uses:
+
 - Python
 - NumPy
 - Matplotlib
-- Monte Carlo simulation
-- Numerical linear algebra
+- numerical linear algebra
+- repeated simulation experiments
 
 ---
 
 ## Quantitative Relevance
 
-Although the experiment is framed around least-squares recovery, the underlying issues appear throughout quantitative modelling.
+The numerical issues explored in this project appear throughout quantitative modelling.
 
-Ill-conditioned matrices can arise in:
+Poorly conditioned matrices can arise in:
 
 - regression with highly correlated predictors
-- covariance estimation
 - factor models
+- covariance estimation
 - portfolio optimisation
+- calibration problems
 - inverse problems
-- calibration procedures
 - high-dimensional statistical estimation
 
-The project demonstrates why choosing a mathematically valid formulation is not enough: the numerical properties of the algorithm can materially affect the reliability of the result.
+The project demonstrates that a mathematically correct solution method is not necessarily a numerically reliable one.
+
+The implementation used to solve a model can therefore materially affect the quality of the final result.
+
+---
+
+## Numerical Stability vs Statistical Robustness
+
+One of the main conclusions of the project is that numerical stability and statistical robustness are separate issues.
+
+CGLS can improve numerical behaviour when the least-squares system is poorly conditioned.
+
+However, replacing the Normal Equations with a more stable numerical method does not solve the sensitivity of least squares to extreme heavy-tailed observations.
+
+This distinction is important in practical modelling:
+
+```text
+Poor conditioning
+        ↓
+Numerical instability
+        ↓
+Choice of numerical solver matters
+```
+
+while:
+
+```text
+Extreme heavy-tailed observations
+        ↓
+Statistical sensitivity
+        ↓
+Choice of loss function / estimator matters
+```
 
 ---
 
 ## Potential Extensions
 
-Possible extensions include:
+Possible extensions to the project include:
 
 - comparison with `numpy.linalg.lstsq`
 - QR decomposition
 - SVD-based least squares
-- regularised regression
+- regularised least squares
+- ridge regression
 - preconditioned CGLS
 - convergence diagnostics
 - runtime benchmarking
 - larger high-dimensional systems
 - robust regression under heavy-tailed noise
 
-These would extend the project from a two-method stability study into a broader benchmark of numerical and statistical robustness.
+These would extend the project from a comparison of two least-squares methods into a broader study of numerical and statistical robustness.
+
+---
+
+## Key Takeaways
+
+The main conclusions are:
+
+1. **Conditioning is a major determinant of least-squares numerical stability.**
+2. **Forming $X^T X$ can substantially worsen an already ill-conditioned problem.**
+3. **CGLS is more stable than the explicit Normal Equations formulation in difficult systems.**
+4. **The number of CGLS iterations affects recovery when the system is poorly conditioned.**
+5. **Both methods perform well when the system is sufficiently well-conditioned.**
+6. **Heavy-tailed Cauchy noise exposes a separate limitation of least squares that cannot be solved purely by changing the numerical algorithm.**
 
 ---
 
